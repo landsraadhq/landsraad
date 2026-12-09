@@ -115,7 +115,11 @@ func Build(root fs.FS, w *workspace, errOut io.Writer, opts BuildOptions) ([]emi
 		return nil, exitValidation
 	}
 
-	std := standardsFor(root, errOut)
+	std, ok := standardsFor(root, errOut)
+	if !ok {
+		fmt.Fprintf(errOut, "refusing to build a portal scored against a standards.yaml with errors; fix it, or delete it to use the published defaults\n")
+		return nil, exitValidation
+	}
 	reported := scorecard.Ingest(w.Sources(), cat, std.StaleAfterDays(), opts.Now, &c)
 	sc := scorecard.Score(cat, std, reported, scorecard.Env{
 		Sources:        w.Sources(),

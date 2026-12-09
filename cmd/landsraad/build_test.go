@@ -760,3 +760,25 @@ func TestBuildExitsWhenReposYAMLIsMalformed(t *testing.T) {
 		t.Errorf("stderr = %q, want %q", r.stderr, malformedReposStderr)
 	}
 }
+
+// The portal shows the scorecard, so build refuses an invalid standards.yaml
+// for the same reason score does: exit 2 rather than publishing a score
+// against the published defaults as if it were the team's standard.
+func TestBuildRefusesAStandardsFileWithErrors(t *testing.T) {
+	fsys := buildFS()
+	fsys["standards.yaml"] = &fstest.MapFile{Data: []byte("checks: [not, a, map]\n")}
+	var errOut bytes.Buffer
+
+	files, code := Build(fsys, buildWorkspace(t, fsys), &errOut, buildOpts())
+
+	if code != exitValidation {
+		t.Fatalf("exit = %d, want %d; stderr:\n%s", code, exitValidation, errOut.String())
+	}
+	if files != nil {
+		t.Errorf("files = %d, want none: nothing is rendered", len(files))
+	}
+	const refusal = "refusing to build a portal scored against a standards.yaml with errors; fix it, or delete it to use the published defaults\n"
+	if !strings.HasSuffix(errOut.String(), refusal) {
+		t.Errorf("stderr must end with the refusal\n got: %q\nwant suffix: %q", errOut.String(), refusal)
+	}
+}
