@@ -69,8 +69,9 @@ func ValidPath(p string) bool {
 		return false
 	}
 	// "." is clean and relative, but it names the root itself, not a file in
-	// it: as a manifest line it would send writeSite's prune loop to remove
-	// the output directory.
+	// it: as a manifest line it would send writeSite's prune loop to
+	// os.Remove the output directory, which fails the build because the
+	// directory is not empty.
 	return p != "." && p != ".." && !strings.HasPrefix(p, "../")
 }
 

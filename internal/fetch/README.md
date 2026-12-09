@@ -11,7 +11,10 @@ in-stage request path is `LastEdit`, reached by `docs-fresh` during `Score`
 (stage 7) through the injected `scorecard.LastEditFunc`, not an import
 (ruling R35).
 
-Imported only by `cmd/landsraad`.
+Imported only by `cmd/landsraad` in non-test code. Four test files import it
+to build in-memory repositories: `internal/catalog/files_test.go`,
+`internal/render/docs_test.go`, `internal/scorecard/ingest_test.go` and
+`internal/scorecard/hermetic_test.go`.
 
 ## Interface
 
@@ -50,8 +53,8 @@ Imported only by `cmd/landsraad`.
 - `*FS` gives three answers, not two: present, `fs.ErrNotExist` (an enclosing
   listed directory proves absence), or `ErrNotListed` (nothing ever enumerated
   the path's directory). `listed` is only ever set by a real listing:
-  `NewFS` marks nothing, `FromEntries` (complete listings only) marks the root
-  and every parent, `AddDir` marks only its own directory (ruling R45).
+  `NewFS` marks nothing, `FromEntries` (complete listings only) marks the root,
+  every directory entry and every parent, `AddDir` marks only its own directory (ruling R45).
   `AddDir` also creates a directory `Entry` for `dir` and each ancestor that
   lacks one, so `fs.Stat` works on them, without marking those ancestors
   listed.
@@ -63,8 +66,8 @@ Imported only by `cmd/landsraad`.
 - `Cache.Get`/`Put` must be goroutine-safe, including concurrent `Put`s of the
   same sha. A cache miss or `Put` error is never fatal.
 - Blobs are verified against their git SHA-1 object id (`verifyBlob`); a
-  corrupt cache entry is refetched and overwritten. 64-char (SHA-256) ids are
-  not verified.
+  corrupt cache entry is refetched and overwritten. Any id that is not 40
+  characters, such as a 64-char SHA-256 id, is not verified.
 - `Fetch` of a path not in the listing is an error.
 - `Client.Get` makes at most `maxAttempts` (3) attempts in total, so at most
   two retries, only for 5xx, rate limits (429, or 403 with

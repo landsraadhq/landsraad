@@ -67,8 +67,10 @@ site is a value, `serve --watch` can rebuild it in memory.
   parameter. The one package-level embed is `webFS` (`//go:embed web`,
   `assets.go`). `scorecardTiers` is a package-level array so that every read
   gets a copy.
-- Pages are reported and skipped, never fatal. `renderPage` and
-  `templateCompileError` add `SevError` diagnostics and carry on. A template
+- `Render` itself never aborts: `renderPage` and `templateCompileError` add
+  `SevError` diagnostics, skip the page and carry on. Those errors still fail
+  `landsraad build`, which refuses to write a site from a collector holding
+  errors (see the end of this item). A template
   that fails to compile drops every page it serves, not one: if `entity.html`
   or `doc.html` fails, `entityPages` returns nothing, so every entity page,
   docs page and docs search entry is missing. The only

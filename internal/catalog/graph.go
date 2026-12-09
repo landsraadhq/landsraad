@@ -127,8 +127,12 @@ func (g *Graph) DependsOn(r Ref) []Ref { return g.edges[r] }
 // answers "who consumes this topic?" on an entity page.
 func (g *Graph) Dependents(r Ref) []Ref { return g.reverse[r] }
 
-// Cycles returns every dependency loop, using a depth-first search with a
-// recursion stack. Each cycle is reported once.
+// Cycles returns dependency loops, using a depth-first search with a
+// recursion stack: one cycle per back-edge, each reported once. It is empty
+// exactly when the graph has no loop, and every cycle it returns is real, but
+// it is not every loop, nor every entity on one. With a→b, a→c, b→d, c→b and
+// d→a it returns only a→b→d: c sits on a→c→b→d→a, but b is finished when c
+// reaches it. Fixing the reported loop and re-running surfaces the next.
 func (g *Graph) Cycles() []Cycle {
 	const (
 		white = 0 // unvisited

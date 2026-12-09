@@ -2,8 +2,10 @@
 
 ## Overview
 
-Validates catalog files (`service.yaml`) against a JSON Schema (draft
-2020-12). The schema embedded in the binary, [`service.schema.json`](./service.schema.json),
+Validates YAML documents against a JSON Schema (draft 2020-12): catalog
+files (`service.yaml`), and, through the same `Validator`, `standards.yaml`
+(`internal/config`) and `.landsraad/checks` files (`internal/scorecard`,
+`cmd/landsraad/validate.go`). A change to `Validate` affects all three. The schema embedded in the binary, [`service.schema.json`](./service.schema.json),
 is the single source of truth for structure; validating against it instead of
 with hand-written Go checks keeps the published schema and the tool's
 behaviour from drifting apart.

@@ -56,12 +56,14 @@ several repositories can still read each entity's own files. Imports
   `dangling-ref` only under `FullCatalog`, because under `LocalOnly` the
   target may live in another repository. `providesApis` references are
   validated but never become graph edges. Edges, and the cycles `Cycles()`
-  returns, are deterministic. `Cycles` reports one cycle per DFS back-edge,
-  so it finds every entity that is on some loop, not every elementary loop.
+  returns, are deterministic. `Cycles` reports one cycle per DFS back-edge:
+  it is non-empty exactly when a loop exists, and every cycle it returns is
+  real, but it reports neither every loop nor every entity on one (with
+  a→b, a→c, b→d, c→b, d→a it returns only a→b→d; c is on a loop too).
   `cycleKey` (sorted node names) deduplicates the one case that repeats a
-  loop: a `dependsOn` reference listed twice, which the schema allows. A
-  finished node is never revisited, so the key never merges distinct cycles
-  (checked exhaustively over every simple 4-node graph).
+  loop: a `dependsOn` reference listed twice, which the schema allows
+  (`TestCyclesReportsALoopOnceWhenAnEdgeIsListedTwice`). A finished node is
+  never revisited, so the key never merges distinct cycles.
 - References resolve by exact `Ref` only. `NewCatalog` indexes each entity
   under `e.Ref()` and `Resolve` looks up that exact ref. `Metadata.Aliases`
   is parsed and passed to the renderer, but nothing resolves a reference

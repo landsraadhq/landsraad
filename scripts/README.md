@@ -5,7 +5,9 @@
 `check-rules.sh` is the lint-time enforcer for the project's architectural
 rules. It applies to every contributor, whether or not they use the Claude
 Code hooks in `.claude/hooks/`. Its patterns mirror those hooks. It uses
-POSIX `sh`, `grep -E` and `sed` only, so it runs on macOS and on ubuntu CI.
+POSIX `sh`, `sed` and `grep`, including `grep -r`, `--include` and `--exclude`,
+which are not POSIX but which BSD and GNU grep both support, so it runs on
+macOS and on ubuntu CI.
 
 ## Interface
 

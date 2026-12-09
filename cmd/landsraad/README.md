@@ -26,7 +26,7 @@ Top-level symbols:
 
 - `Version` — `-ldflags` stamp, default `"dev"`; `version`/`versionFrom`/`buildRevision` (`root.go`) pick stamp, then VCS revision (`dev-<rev>[-dirty]`), then a real module tag.
 - Exit codes (`main.go`): `exitOK` 0, `exitUsage` 1, `exitValidation` 2, `exitScorecard` 3.
-- `BuildOptions`, `Build` (`build.go`) — renders the portal from a root `fs.FS` and a `*workspace`; writes and fetches nothing.
+- `BuildOptions`, `Build` (`build.go`) — renders the portal from a root `fs.FS` and a `*workspace`; writes nothing and fetches no content. docs-fresh may still ask a host when a path last changed, through `opts.LastEdit` (ruling R35).
 - `ScoreOptions`, `Score`, `computeScore`, `standardsFor`, `historyRow` (`score.go`).
 - `workspace`, `openRepos`, `reposOptions`, `repoFailure`, `repoEditFailure`, `tokenFor`, `tokenVarName`, `loadReposFile` (`repos.go`) — multi-repo fetching into `catalog.Sources`.
 - `loadCatalog`, `loadCatalogScoped`, `parseRepo`, `assemble`, `generateAll`, `artifacts` (`gen.go`) — shared catalog assembly.

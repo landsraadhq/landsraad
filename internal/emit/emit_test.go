@@ -78,7 +78,8 @@ func TestDiffKindStringsAreHumanReadable(t *testing.T) {
 
 // "." is clean, relative and not "..", so the shape checks alone accept it —
 // but it names the output root, not a file. A manifest line "." would send
-// writeSite's prune loop to os.Remove the output directory itself.
+// writeSite's prune loop to os.Remove the output directory itself, failing
+// the build with "cannot remove the stale page .".
 func TestValidPathRejectsTheRootItself(t *testing.T) {
 	if ValidPath(".") {
 		t.Error(`ValidPath(".") = true; "." names the output root, not a file`)

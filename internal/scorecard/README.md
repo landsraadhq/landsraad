@@ -35,11 +35,13 @@ stage 6 (`Ingest`) and stage 7 (`Score`), plus the trend file
   the content planner in `cmd/landsraad/repos.go` uses `ChecksDir` and
   `IsCheckResultsFile`; `internal/render` uses `Unreadable` for
   `docs-unreadable`.
-- Ingest diagnostic check IDs: `checks-unreadable`, `checks-schema`,
-  `checks-parse`, `checks-generated-at`, `checks-tie`, `checks-unknown-entity`
+- Ingest diagnostic check IDs: `checks-unreadable`, `checks-parse`, `checks-generated-at`, `checks-tie`, `checks-unknown-entity`
   (all `SevError`); `checks-bare-name` (`SevWarn`); `checks-ambiguous-name`,
   whose severity the caller passes to `AmbiguousNameDiagnostic` (`SevError`
-  from `Ingest`, `SevWarn` from `validate`).
+  from `Ingest`, `SevWarn` from `validate`). A file that violates the
+  check-results schema is reported by `schema.Validator` under check `schema`,
+  not renamed the way config renames to `standards-schema`. `checks-schema`
+  fires only when the embedded schema itself fails to compile.
 - `HermeticChecks()` — `owner-set`, `runbook-present`, `alerts-parse`,
   `slo-defined`, `docs-fresh`; a fresh slice per call.
 - `AppendHistory(existing []byte, sc, now) emit.File`; `HistoryPath`.
@@ -57,7 +59,8 @@ stage 6 (`Ingest`) and stage 7 (`Score`), plus the trend file
   external, then hermetic. A standards check with no hermetic implementation and not
   `source: external` emits a `standards-unknown-check` warning and is then dropped
   from that entity's results and denominator. The warning repeats once per scored
-  entity the check applies to, because `diag.Collector.Add` does not deduplicate.
+  entity whose tier is not `skip`, whose kind the check applies to and that is not
+  exempt from it, because `diag.Collector.Add` does not deduplicate.
 - Exemptions that waive nothing (unknown check, check not applicable to the kind,
   expired `until`) each emit a distinct warning: `exemption-unknown-check`,
   `exemption-not-applicable`, `exemption-expired`.
