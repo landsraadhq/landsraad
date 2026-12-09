@@ -306,14 +306,7 @@ func patternsFor(fsys fs.FS, c *diag.Collector) ([]string, bool) {
 			// about.
 			c.Add(defaultPatternsNote("repos.yaml names no paths"))
 		case config.LocalAssumedFirst:
-			c.Add(diag.Diagnostic{
-				Severity: diag.SevWarn, File: "repos.yaml", Line: 1,
-				Check: "repos-local-assumed",
-				Message: fmt.Sprintf(
-					"no entry in repos.yaml is marked local: true, so the first (%s) is assumed to be this repository",
-					r.Repos[0].Identity()),
-				Hint: "add `local: true` to the entry for the repository you are standing in",
-			})
+			c.Add(localAssumedNote(r.Repos[0]))
 		}
 	}
 	return patterns, r.Loaded()
