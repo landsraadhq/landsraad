@@ -671,37 +671,13 @@ func loadReposFile(rootFS fs.FS, c *diag.Collector) []config.Repo {
 		c.Add(defaultPatternsNote("repos.yaml lists no repositories"))
 		return []config.Repo{{Local: true, Paths: config.DefaultPatterns(), Line: 1}}
 	}
-	// Exactly one entry is read from disk; anything else is fetched.
-	// LocalRepo applies ruling R26's rule. When it chooses nothing (several
-	// entries, none marked local: true), the first entry is the working
-	// tree, announced with the same repos-local-assumed warning validate,
-	// gen and score give through patternsFor. Before this, build and serve
-	// treated no entry as local and fetched the working tree from the host,
-	// rendering its default branch instead of the checked-out change.
+	// Exactly one entry is read from disk. LocalRepo applies ruling R26's
+	// rule; anything it does not choose is fetched.
 	out := make([]config.Repo, len(r.Repos))
 	copy(out, r.Repos)
 	local, ok := r.LocalRepo()
-	if !ok {
-		c.Add(localAssumedNote(r.Repos[0]))
-		out[0].Local = true
-		return out
-	}
 	for i := range out {
-		out[i].Local = out[i].URL == local.URL && out[i].Name == local.Name
+		out[i].Local = ok && out[i].URL == local.URL && out[i].Name == local.Name
 	}
 	return out
-}
-
-// localAssumedNote is the one wording of "no entry is marked local, so the
-// first is assumed", shared by patternsFor (validate, gen, score) and
-// loadReposFile (build, serve) so the five commands cannot drift apart.
-func localAssumedNote(first config.Repo) diag.Diagnostic {
-	return diag.Diagnostic{
-		Severity: diag.SevWarn, File: "repos.yaml", Line: 1,
-		Check: "repos-local-assumed",
-		Message: fmt.Sprintf(
-			"no entry in repos.yaml is marked local: true, so the first (%s) is assumed to be this repository",
-			first.Identity()),
-		Hint: "add `local: true` to the entry for the repository you are standing in",
-	}
 }
