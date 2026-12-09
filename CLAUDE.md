@@ -18,7 +18,7 @@ platform team.
 | Carryall follow-ups — behaviour, 13 tasks | `docs/superpowers/plans/2026-09-11-carryall-followups-behaviour.md` |
 | Carryall follow-ups — hygiene, 14 tasks | `docs/superpowers/plans/2026-09-11-carryall-followups-hygiene.md` |
 | Monorepo defects — design, rulings R50–R58 | `docs/superpowers/specs/2026-09-21-monorepo-defects-design.md` |
-| Composition principles in depth | `/composition` |
+| Composition principles in depth | `/principles:composition` |
 
 Plan 1 delivered scope A, the catalog core (`validate`). Plan 2 delivered B and
 C (`gen`, `score`). Plan 3 delivered D, the portal (`build`, `serve`), against
