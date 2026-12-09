@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/landsraadhq/landsraad/internal/fetch"
+	"github.com/landsraadhq/landsraad/internal/scorecard"
 )
 
 // This test needs a real git repository, which is why it lives in cmd/ — the
@@ -106,4 +107,12 @@ func TestMultiLastEditAsksGitForTheLocalRepository(t *testing.T) {
 	if !ok || !got.Equal(when) {
 		t.Errorf("LastEdit(platform, docs) = %v, %v; want %v, true — from git", got, ok, when)
 	}
+}
+
+// noLastEdit is a LastEditFunc that never knows a date, so docs-fresh renders
+// not-reported for every entity. Production never uses it: score asks
+// gitLastEdit, and build and serve ask multiLastEdit (ruling R35). Tests use
+// it to keep docs-fresh off git and off the network.
+func noLastEdit() scorecard.LastEditFunc {
+	return func(string, string) (time.Time, bool) { return time.Time{}, false }
 }

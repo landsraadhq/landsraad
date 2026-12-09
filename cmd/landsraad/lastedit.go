@@ -63,10 +63,3 @@ func gitLastEditUncached(root, p string) (time.Time, bool) {
 	}
 	return time.Unix(secs, 0).UTC(), true
 }
-
-// noLastEdit is the answer for a repository with no git history: a fetched
-// tree, or a directory that was never a repository. docs-fresh renders
-// not-reported for every entity, which is the honest answer.
-func noLastEdit() scorecard.LastEditFunc {
-	return func(string, string) (time.Time, bool) { return time.Time{}, false }
-}
