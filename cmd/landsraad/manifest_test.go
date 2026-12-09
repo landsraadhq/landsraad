@@ -206,7 +206,7 @@ func TestSafeManifestPathIsExactlyEmitValidPath(t *testing.T) {
 		// absolute, in every spelling
 		"/etc/passwd", `C:\Windows`, "C:/Windows", `\\server\share`,
 		// unclean
-		"./index.html", "a//b.html", "a/./b.html", "",
+		"./index.html", "a//b.html", "a/./b.html", "", ".",
 		// the regression: a legal Linux/macOS documentation filename
 		"entity/service/api/docs/2024-06-01T09:00-incident.html",
 		`entity/service/api/docs/back\slash.html`,

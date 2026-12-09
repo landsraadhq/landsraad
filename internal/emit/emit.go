@@ -68,7 +68,10 @@ func ValidPath(p string) bool {
 	if p != path.Clean(p) {
 		return false
 	}
-	return p != ".." && !strings.HasPrefix(p, "../")
+	// "." is clean and relative, but it names the root itself, not a file in
+	// it: as a manifest line it would send writeSite's prune loop to remove
+	// the output directory.
+	return p != "." && p != ".." && !strings.HasPrefix(p, "../")
 }
 
 func (f File) String() string {
