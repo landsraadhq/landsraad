@@ -58,9 +58,13 @@ func (k Kind) Valid() bool {
 // Metadata is the identity and ownership block.
 type Metadata struct {
 	Name string `yaml:"name"`
-	// Aliases are former names. References resolve through them, so renaming
+	// Aliases are former names. Today they are parsed, schema-checked and
+	// shown in the portal, but nothing resolves a reference through them:
+	// Resolve, Lookup and check-results ingest match the current name only.
+	// Design D12 intends references to resolve through aliases, so renaming
 	// an entity is additive rather than a break for every repo that depends
-	// on it — and the scorecard time series survives the rename.
+	// on it, and the scorecard time series survives the rename. That is not
+	// built yet.
 	Aliases     []string          `yaml:"aliases"`
 	Description string            `yaml:"description"`
 	Owner       string            `yaml:"owner"`

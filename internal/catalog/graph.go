@@ -175,8 +175,11 @@ func (g *Graph) Cycles() []Cycle {
 	return found
 }
 
-// cycleKey builds an order-independent identity for a cycle so the same loop
-// discovered from two entry points is only reported once.
+// cycleKey builds an order-independent identity for a cycle so a loop is
+// reported once when a dependsOn reference is listed twice: the schema allows
+// duplicates, and each copy is a separate back-edge to the same loop. A loop
+// is never rediscovered from a second entry point, because the DFS never
+// revisits a finished node, so this key does not merge distinct cycles.
 func cycleKey(cyc Cycle) string {
 	parts := make([]string, len(cyc))
 	for i, r := range cyc {
