@@ -26,14 +26,16 @@ landsraad validate
 ```
 
 `landsraad init` writes a minimal `teams.yaml`, `repos.yaml`, and one
-`services/example/service.yaml` — it never overwrites a file that's already
-there, and what it writes passes `landsraad validate` immediately. Edit those
-three files to describe your actual services, delete `services/example`, and
-you have a catalog.
+`services/example/service.yaml`, plus a `.gitignore` for the fetch cache and
+`schema/service.schema.json` for editor autocompletion. It never overwrites a
+file that's already there, and what it writes passes `landsraad validate`
+immediately. Edit the three YAML files to describe your actual services,
+delete `services/example`, and you have a catalog.
 
-`landsraad validate` works from any subdirectory of the repo, not only the
-root: it walks up looking for `repos.yaml`, `teams.yaml` or `.git`, the way
-any linter would.
+`init` writes into the directory you give it, or the current one, so run it
+from the repository root. Every other command works from any subdirectory:
+it walks up looking for `repos.yaml`, `teams.yaml` or `.git`, the way any
+linter would.
 
 ## The three files
 
@@ -82,6 +84,7 @@ Which repos and paths make up the catalog:
 ```yaml
 repos:
   - url: https://github.com/org/monorepo
+    local: true                # the repository you run landsraad in
     paths: [services/*, workers/*, libs/*]
   - url: https://github.com/org/edge-gateway
     paths: [.]
@@ -120,9 +123,10 @@ spec:
 ## Tuning the standard — `standards.yaml`
 
 Optional. Without it you are scored against the default matrix built into the
-binary, which is what most teams should start with. `landsraad init` writes
-that default into your repository so you can edit exactly what you were
-already being scored against.
+binary, which is what most teams should start with. `landsraad init` does not
+write a `standards.yaml`. To tune it, create one starting from the default
+matrix, so you edit exactly what you were already being scored against.
+`landsraad schema --kind standards` prints its JSON Schema.
 
 It is the only scoring knob: a matrix of check by tier, plus per-check
 thresholds. Checks themselves are Go functions with stable ids, so there is
@@ -164,11 +168,14 @@ wrong for "an API is not a deployable" — that never expires. landsraad warns
 (`exemption-not-applicable`) if you leave an exemption on a check your kind
 already excludes.
 
-**Rolling it out is a hard cut.** A landsraad older than `appliesTo` rejects a
-`standards.yaml` that uses it, loudly, rather than ignoring the field and
-scoring you against a standard you did not write. So upgrade the binary
-everywhere — every CI runner and every developer — *before* the
-`standards.yaml` change lands, or older runners fail immediately.
+**Rolling it out is a hard cut.** A `standards.yaml` that exists but does not
+load — it fails to parse, fails its schema, or uses a field this binary does
+not know, such as `appliesTo` on a landsraad older than it — is an error:
+`score`, `build` and `serve` report why and exit `2` rather than scoring you
+against a standard you did not write. So upgrade the binary everywhere —
+every CI runner and every developer — *before* the `standards.yaml` change
+lands, or older runners fail immediately. Only an absent `standards.yaml`
+means the built-in defaults. `validate` does not read `standards.yaml`.
 
 ## Wiring into CI
 
@@ -198,14 +205,20 @@ validate:
 Under `GITLAB_CI=true`, `--format gitlab` is auto-selected and writes a Code
 Quality report GitLab renders on the MR.
 
-Both can be forced explicitly with `--format text|json|github|gitlab`.
+Both can be forced explicitly with `validate --format text|json|github|gitlab`.
+The auto-detection and those four formats are `validate`'s. `score --format`
+takes `text` or `json`, and the other commands have no `--format`.
+
 Every command exits `0` clean, `2` when a file you wrote has a problem a
 diagnostic points at — a `service.yaml`, `teams.yaml`, `repos.yaml` or
-`.landsraad/checks` file — or when `gen --check` finds a generated artifact
+`.landsraad/checks` file, or a `standards.yaml` for the commands that read
+it — or when `gen --check` finds a generated artifact
 stale, and `1` when landsraad could not run: a bad flag, an unreadable
 directory, a repository it could not fetch. `score` also exits `3` when the
-catalog is valid and a service fails a check its tier requires. Script off
-the exit code, not the output.
+catalog is valid and a service fails a check its tier requires, or, with
+`--fail-on warn`, a check its tier warns on. `score --history` exits `1` when
+`scorecard-history.csv` exists but cannot be read. Script off the exit code,
+not the output.
 
 ## The portal
 
@@ -217,7 +230,8 @@ landsraad serve --watch      # preview at localhost:8080, rebuilding on change
 `build` writes a `.landsraad-manifest` into the output directory listing what it
 produced, so a later build removes the page of a service that has left the
 catalog. It refuses to write into a non-empty directory it did not create;
-pass `--force` if you mean it.
+pass `--force` if you mean it. `-o` is resolved against the directory you run
+`build` in, not the repository root it found.
 
 Dependency diagrams load Mermaid from a pinned CDN URL with an integrity hash.
 On a host with no outbound network:
@@ -225,6 +239,7 @@ On a host with no outbound network:
 ```bash
 landsraad build --mermaid-src ./vendor/mermaid.min.js   # copied into the site
 landsraad build --mermaid-src none                      # diagrams degrade to a visible "not rendered" note
+landsraad build --mermaid-src https://cdn.example/mermaid.min.js   # used as given, with no integrity hash
 ```
 
 Search needs `fetch()`, which browsers block on `file://` pages. Use
@@ -251,7 +266,9 @@ repos:
 ```
 
 `local: true` marks the repository the command is standing in; at most one
-entry may set it. `host` is needed only when the hostname does not already
+entry may set it. With a single entry, that entry is local. With several
+entries and none marked, every command treats the first entry as local and
+warns `repos-local-assumed`; mark the local entry to silence it. `host` is needed only when the hostname does not already
 say `github.com` or `gitlab.com` — a self-hosted instance. `name` is what
 appears in every diagnostic and URL for that repository, in place of the
 name `build` would otherwise derive from the URL. `ref` is a branch or tag;
@@ -281,9 +298,11 @@ that does have a `teams.yaml`.
 could be read, instead of refusing outright, and stamps a banner naming the
 ones that could not into every page — so a reader of the portal, not just
 whoever ran the build, sees that it is incomplete and which services are
-missing.
+missing. If every repository failed there is nothing to render, and `build`
+still exits `1`.
 
-**`build --no-cache`** skips the fetched-blob cache. Fetched file contents are
+**`build --no-cache`** skips the fetched-blob cache (`serve` has no such flag
+and always uses it). Fetched file contents are
 otherwise cached under `.landsraad/cache/blobs/` in the repository `build`
 runs in, keyed on the git blob SHA the host's tree listing returns —
 content-addressed, so a hit can never be stale. The cache is safe to delete
@@ -315,7 +334,8 @@ After upgrading landsraad, refresh it:
 landsraad schema > schema/service.schema.json
 ```
 
-Each file `init` generates already carries:
+The example `services/example/service.yaml` that `init` generates already
+carries (add the same line to each `service.yaml` you write):
 
 ```yaml
 # yaml-language-server: $schema=../../schema/service.schema.json
@@ -355,6 +375,53 @@ multi-repository fetching over the GitHub and GitLab APIs.
 Not supported: Gitea, Forgejo, Bitbucket and plain git remotes — see
 "Multi-repository catalogs" above. Design rationale for all of the above is
 in `docs/superpowers/specs/2026-09-08-landsraad-design.md`.
+
+## Code map
+
+For contributors and agents. Each linked README is a contract listing a
+directory's interface, invariants and side effects.
+
+### Subdirectories & System Boundaries
+
+- cmd: [./cmd/README.md](./cmd/README.md) - Binary entry points. `cmd/landsraad` is the cobra CLI (`validate`, `gen`, `score`, `build`, `serve`, `init`, `schema`, `version`). It owns every disk write, the git subprocess, remote fetching, the HTTP listener and the exit codes.
+- internal: [./internal/README.md](./internal/README.md) - The pipeline stages: `discover` → `catalog` → `config` → `scorecard` → `generate` / `render`, plus `fetch` (the only network package under `internal/`), `scaffold` (the files `init` writes), `schema` (the embedded service schema) and the shared value types `diag`, `emit`, `sparsefs`, `yamlerr` and `mdtext`.
+- scripts: [./scripts/README.md](./scripts/README.md) - `check-rules.sh`, the lint-time enforcer of the architectural rules below.
+- `schema/` - JSON Schemas exported by `task schema` for editor autocompletion. Generated from `internal/schema` and `internal/config`; do not edit by hand.
+- `testdata/` - Fixture repositories for integration tests and `task site`.
+
+### Global Invariants
+
+- Only `cmd/` touches the filesystem. Stages under `internal/` read through
+  `io/fs.FS` and return `emit.File` values. `cmd/` checks every path it did
+  not produce: `safeManifestPath` (which applies `emit.ValidPath`) for
+  manifest lines and every path `writeSite` writes, and `safeBlobPath` for
+  host shas. The `gen` and `score --history` writes join paths unchecked;
+  today those paths are constants the program wrote.
+- Among `internal/` packages, only `internal/fetch` imports `net/http` or
+  `net`; `cmd/landsraad` also imports `net/http`. The docs-fresh check
+  reaches a host during `Score` only through the injected
+  `scorecard.Env.LastEdit` callback.
+- No `init()`, no `sync.Once`, and no mutable package state below `cmd/`.
+- Diagnostics are collected, never fail-fast. Their output is deterministic
+  and their exact wording is asserted in tests.
+- One-way doors: `apiVersion: landsraad/v1`, the service schema (written into
+  user repositories by `landsraad init`), the `.landsraad/checks` format and
+  the exit codes (0 ok, 1 usage/fetch, 2 validation, 3 scorecard).
+
+### Global Side Effects
+
+- Disk: `build` writes the output directory and its `.landsraad-manifest`.
+  `gen` and `score --history` write files under the discovered root; `init`
+  writes relative to its argument, or `.`, without searching for a root.
+  The blob cache lives in `.landsraad/cache/`.
+- Network: GitHub and GitLab REST APIs, called with tokens from
+  `LANDSRAAD_TOKEN_<REPO>`, falling back to `GITHUB_TOKEN` / `GITLAB_TOKEN`. `serve` listens on `--addr`.
+- Process: `git log` for docs-fresh against the local repository.
+
+### System Verification
+
+- Run: `task test` (`go test -race ./...`) and `task lint` (vet, gofmt,
+  `go mod tidy -diff`, `scripts/check-rules.sh`).
 
 ## License
 
