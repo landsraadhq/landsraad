@@ -38,7 +38,7 @@ Top-level symbols:
 ## Invariants
 
 - `standardsFor`: an absent `standards.yaml` means `config.DefaultStandards()`, announced on stderr. A `standards.yaml` that exists but does not load, or loads with errors, makes `score` and `build` (and so `serve`) refuse with exit 2; it never falls back to the defaults.
-- `loadReposFile` (build, serve) and `patternsFor` (validate, gen, score) pick the same local entry: the one marked `local: true`, the only entry, or else the first, announced by the shared `localAssumedNote` (`repos-local-assumed`).
+- `loadReposFile` (build, serve) and `patternsFor` (validate, gen, score) agree on the entry marked `local: true` or the only entry. With several entries and none marked they deliberately differ (ruling R26): `patternsFor` assumes the first and warns `repos-local-assumed`; `loadReposFile` marks none local, so every entry is fetched (a configuration-only hub), and announces `repos-none-local` (info).
 - `findRoot` requires the start path to exist as a directory, then walks up to the first of `repos.yaml`, `teams.yaml`, `.git`.
 - `Build` returns files and an exit code only; `writeSite` is the disk half and `openRepos` (run beforehand) is the content-fetch half, so `serve --watch` rebuilds without re-fetching repositories. A rebuild still runs `Score` with `multiLastEdit`, so docs-fresh can ask a remote host; fetchers memoize successful answers per path, but not errors, so a failing host is asked again on every rebuild.
 - In `Build`, `w.TakeLastEditFailures()` must run after `scorecard.Score` and before `render.Input` is built. The compiler does not enforce this order; `TestBuildReportsAHostThatCannotAnswerDocsFresh` (`build_test.go`) covers it.

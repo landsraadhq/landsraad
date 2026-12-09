@@ -267,8 +267,13 @@ repos:
 
 `local: true` marks the repository the command is standing in; at most one
 entry may set it. With a single entry, that entry is local. With several
-entries and none marked, every command treats the first entry as local and
-warns `repos-local-assumed`; mark the local entry to silence it. `host` is needed only when the hostname does not already
+entries and none marked, `validate`, `gen` and `score` read the working tree
+with the first entry's `paths` and warn `repos-local-assumed` (or, when that
+entry names no `paths`, use the default paths and say `default-patterns`), while `build`
+and `serve` fetch every entry from its host, so the working tree is not
+rendered, and say so with `repos-none-local`. That second reading is what a
+configuration-only platform repository, which lists only remote
+repositories, wants. Anywhere else, mark the local entry. `host` is needed only when the hostname does not already
 say `github.com` or `gitlab.com` — a self-hosted instance. `name` is what
 appears in every diagnostic and URL for that repository, in place of the
 name `build` would otherwise derive from the URL. `ref` is a branch or tag;
