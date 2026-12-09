@@ -31,23 +31,32 @@ type ScoreOptions struct {
 	History  bool
 }
 
-// standardsFor loads standards.yaml, announcing the fallback to spec §6's
-// published defaults the way patternsFor announces a missing repos.yaml.
-// Degraded mode is visible in the artifact, not only in a log.
-func standardsFor(fsys fs.FS, errOut io.Writer) *config.Standards {
+// standardsFor loads standards.yaml. An absent file means spec §6's
+// published defaults, announced the way patternsFor announces a missing
+// repos.yaml. A file that exists but does not load returns ok=false, and the
+// caller refuses with exit 2: falling back to the defaults would score the
+// catalog against a standard nobody wrote while the exit code reported
+// success.
+//
+// Its diagnostics go into the caller's collector, so they reach stdout in the
+// caller's --format. They used to be printed here, as text on stderr, which
+// left `score --format json` refusing with no error in its payload. The file's
+// own collector decides ok: the caller's may already hold catalog warnings.
+func standardsFor(fsys fs.FS, c *diag.Collector, errOut io.Writer) (*config.Standards, bool) {
 	data, err := fs.ReadFile(fsys, "standards.yaml")
 	if err != nil {
 		fmt.Fprintf(errOut, "no standards.yaml found; scoring against the published defaults\n")
-		return config.DefaultStandards()
+		return config.DefaultStandards(), true
 	}
-	var c diag.Collector
-	std := config.LoadStandards("standards.yaml", data, &c)
-	reportDiagnostics(errOut, c.Diagnostics(), false)
-	if !std.Loaded() {
-		fmt.Fprintf(errOut, "standards.yaml did not parse; scoring against the published defaults\n")
-		return config.DefaultStandards()
+	var own diag.Collector
+	std := config.LoadStandards("standards.yaml", data, &own)
+	for _, d := range own.Diagnostics() {
+		c.Add(d)
 	}
-	return std
+	if !std.Loaded() || own.HasErrors() {
+		return nil, false
+	}
+	return std, true
 }
 
 // historyRow returns the history file this run appends, and whether the file
@@ -71,14 +80,17 @@ func historyRow(fsys fs.FS, errOut io.Writer, sc *scorecard.Scorecard, now time.
 // computeScore runs stages 1, 3, 4, 5, 6 and 7. It returns ok=false when the
 // catalog has errors: a score computed from a catalog with a dangling ref or a
 // duplicate name is a number nobody should act on.
-func computeScore(fsys fs.FS, errOut io.Writer, opts ScoreOptions) (*scorecard.Scorecard, *config.Standards, *diag.Collector, bool) {
+func computeScore(fsys fs.FS, errOut io.Writer, opts ScoreOptions) (*scorecard.Scorecard, *config.Standards, *diag.Collector, string) {
 	var c diag.Collector
 	cat, _ := loadCatalog(fsys, &c)
 	if cat == nil || c.HasErrors() {
-		return nil, nil, &c, false
+		return nil, nil, &c, catalogRefusal
 	}
 	src := catalog.SingleSource(localRepoName(fsys), fsys)
-	std := standardsFor(fsys, errOut)
+	std, ok := standardsFor(fsys, &c, errOut)
+	if !ok {
+		return nil, nil, &c, "refusing to score against a standards.yaml with errors; fix it, or delete it to score against the published defaults\n"
+	}
 	reported := scorecard.Ingest(src, cat, std.StaleAfterDays(), opts.Now, &c)
 	env := scorecard.Env{
 		Sources:        src,
@@ -88,10 +100,14 @@ func computeScore(fsys fs.FS, errOut io.Writer, opts ScoreOptions) (*scorecard.S
 	}
 	sc := scorecard.Score(cat, std, reported, env, &c)
 	if c.HasErrors() {
-		return nil, nil, &c, false
+		return nil, nil, &c, catalogRefusal
 	}
-	return sc, std, &c, true
+	return sc, std, &c, ""
 }
+
+// catalogRefusal is computeScore's refusal when the metadata itself is
+// broken; a standards.yaml with errors has its own, naming that file.
+const catalogRefusal = "refusing to score a catalog with errors; a score computed from broken metadata is a number nobody should act on\n"
 
 // Score measures the catalog against the standard, returning the files to
 // write and an exit code.
@@ -106,13 +122,13 @@ func computeScore(fsys fs.FS, errOut io.Writer, opts ScoreOptions) (*scorecard.S
 // metadata itself is broken, because those are different problems for
 // different people (spec §12).
 func Score(fsys fs.FS, out, errOut io.Writer, opts ScoreOptions) ([]emit.File, int) {
-	sc, std, c, ok := computeScore(fsys, errOut, opts)
-	if !ok {
+	sc, std, c, refusal := computeScore(fsys, errOut, opts)
+	if refusal != "" {
 		if err := opts.Format.Write(out, c.Diagnostics()); err != nil {
 			fmt.Fprintf(errOut, "error: cannot write diagnostics: %v\n", err)
 			return nil, exitUsage
 		}
-		fmt.Fprintf(errOut, "refusing to score a catalog with errors; a score computed from broken metadata is a number nobody should act on\n")
+		fmt.Fprint(errOut, refusal)
 		return nil, exitValidation
 	}
 

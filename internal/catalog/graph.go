@@ -127,8 +127,12 @@ func (g *Graph) DependsOn(r Ref) []Ref { return g.edges[r] }
 // answers "who consumes this topic?" on an entity page.
 func (g *Graph) Dependents(r Ref) []Ref { return g.reverse[r] }
 
-// Cycles returns every dependency loop, using a depth-first search with a
-// recursion stack. Each cycle is reported once.
+// Cycles returns dependency loops, using a depth-first search with a
+// recursion stack: one cycle per back-edge, each reported once. It is empty
+// exactly when the graph has no loop, and every cycle it returns is real, but
+// it is not every loop, nor every entity on one. With a→b, a→c, b→d, c→b and
+// d→a it returns only a→b→d: c sits on a→c→b→d→a, but b is finished when c
+// reaches it. Fixing the reported loop and re-running surfaces the next.
 func (g *Graph) Cycles() []Cycle {
 	const (
 		white = 0 // unvisited
@@ -175,8 +179,11 @@ func (g *Graph) Cycles() []Cycle {
 	return found
 }
 
-// cycleKey builds an order-independent identity for a cycle so the same loop
-// discovered from two entry points is only reported once.
+// cycleKey builds an order-independent identity for a cycle so a loop is
+// reported once when a dependsOn reference is listed twice: the schema allows
+// duplicates, and each copy is a separate back-edge to the same loop. A loop
+// is never rediscovered from a second entry point, because the DFS never
+// revisits a finished node, so this key does not merge distinct cycles.
 func cycleKey(cyc Cycle) string {
 	parts := make([]string, len(cyc))
 	for i, r := range cyc {

@@ -695,3 +695,40 @@ func TestOpenReposReturnsNoSourcesWhenReposYAMLFailedToParse(t *testing.T) {
 		t.Errorf("default-patterns must not be announced for a file that did not parse: %+v", c.Diagnostics())
 	}
 }
+
+// Several entries, none marked local: true. build and serve fetch every entry
+// (ruling R26): a configuration-only platform repository lists only remote
+// repositories, and reading its first entry from the hub's own disk would
+// drop that repository from the portal. But a monorepo that forgot the marker
+// then renders its host's default branch instead of the checked-out change,
+// so the choice is announced, not silent.
+func TestLoadReposFileAnnouncesThatNoEntryIsLocal(t *testing.T) {
+	fsys := fstest.MapFS{
+		"repos.yaml": {Data: []byte(
+			"repos:\n" +
+				"  - url: https://github.com/org/monorepo\n    paths: [services/*]\n" +
+				"  - url: https://github.com/org/edge\n    paths: [.]\n")},
+	}
+	var c diag.Collector
+
+	got := loadReposFile(fsys, &c)
+
+	if len(got) != 2 || got[0].Local || got[1].Local {
+		t.Fatalf("loadReposFile = %+v, want every entry fetched", got)
+	}
+	if c.Len() != 1 {
+		t.Fatalf("expected exactly one diagnostic, got %d: %+v", c.Len(), c.Diagnostics())
+	}
+	d := c.Diagnostics()[0]
+	if d.Severity != diag.SevInfo || d.Check != "repos-none-local" || d.File != "repos.yaml" || d.Line != 1 {
+		t.Errorf("diagnostic = %+v, want SevInfo repos-none-local at repos.yaml:1", d)
+	}
+	want := "no entry in repos.yaml is marked local: true, so every entry is fetched from its host and the working tree is not rendered"
+	if d.Message != want {
+		t.Errorf("Message\n got: %s\nwant: %s", d.Message, want)
+	}
+	wantHint := "add `local: true` to the entry for the repository you are standing in; a repository that holds only configuration needs none"
+	if d.Hint != wantHint {
+		t.Errorf("Hint\n got: %s\nwant: %s", d.Hint, wantHint)
+	}
+}

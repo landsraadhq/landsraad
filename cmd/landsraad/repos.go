@@ -671,11 +671,26 @@ func loadReposFile(rootFS fs.FS, c *diag.Collector) []config.Repo {
 		c.Add(defaultPatternsNote("repos.yaml lists no repositories"))
 		return []config.Repo{{Local: true, Paths: config.DefaultPatterns(), Line: 1}}
 	}
-	// Exactly one entry is read from disk. LocalRepo applies ruling R26's
-	// rule; anything it does not choose is fetched.
+	// At most one entry is read from disk. LocalRepo applies ruling R26's
+	// rule; anything it does not choose is fetched. When it chooses nothing
+	// (several entries, none marked), every entry is fetched: that is a
+	// configuration-only platform repository, and assuming its first entry
+	// were the working tree would read a remote repository off the hub's own
+	// disk, where its paths match nothing. validate, gen and score assume the
+	// first entry instead (repos-local-assumed), because they only ever read
+	// the working tree. Announced, because a monorepo that forgot the marker
+	// otherwise renders its host's default branch without saying so.
 	out := make([]config.Repo, len(r.Repos))
 	copy(out, r.Repos)
 	local, ok := r.LocalRepo()
+	if !ok {
+		c.Add(diag.Diagnostic{
+			Severity: diag.SevInfo, File: "repos.yaml", Line: 1,
+			Check:   "repos-none-local",
+			Message: "no entry in repos.yaml is marked local: true, so every entry is fetched from its host and the working tree is not rendered",
+			Hint:    "add `local: true` to the entry for the repository you are standing in; a repository that holds only configuration needs none",
+		})
+	}
 	for i := range out {
 		out[i].Local = ok && out[i].URL == local.URL && out[i].Name == local.Name
 	}

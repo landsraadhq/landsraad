@@ -17,9 +17,8 @@ var StandardsSchema []byte
 
 // DefaultStandardsYAML is spec §6's matrix, verbatim. It is the document a
 // repository is scored against when it has no standards.yaml of its own, and
-// it is kept as YAML rather than as a Go literal so that `landsraad init` can
-// write it out and a team can start editing from exactly what they were
-// already being scored against.
+// it is kept as YAML rather than as a Go literal so that it reads as the
+// document a team would write. `landsraad init` does not write it out today.
 //
 //go:embed standards.default.yaml
 var DefaultStandardsYAML []byte

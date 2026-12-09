@@ -41,10 +41,11 @@ type BuildOptions struct {
 // scorecard-history.csv live there and nowhere else. w is every repository
 // in the catalog, already fetched.
 //
-// It writes nothing and it fetches nothing. writeSite is the disk half;
+// It writes nothing and fetches no content. writeSite is the disk half;
 // openRepos is the network half, and it ran before this was called — which
-// is what lets serve --watch rebuild on every keystroke without touching a
-// host API (ruling R33).
+// is what lets serve --watch rebuild on every keystroke without refetching a
+// repository (ruling R33). The one request it can cause is docs-fresh asking
+// a host when a path last changed, through opts.LastEdit (ruling R35).
 func Build(root fs.FS, w *workspace, errOut io.Writer, opts BuildOptions) ([]emit.File, int) {
 	var c diag.Collector
 
@@ -115,7 +116,12 @@ func Build(root fs.FS, w *workspace, errOut io.Writer, opts BuildOptions) ([]emi
 		return nil, exitValidation
 	}
 
-	std := standardsFor(root, errOut)
+	std, ok := standardsFor(root, &c, errOut)
+	if !ok {
+		reportDiagnostics(errOut, c.Diagnostics(), len(w.Sources()) > 1)
+		fmt.Fprintf(errOut, "refusing to build a portal scored against a standards.yaml with errors; fix it, or delete it to use the published defaults\n")
+		return nil, exitValidation
+	}
 	reported := scorecard.Ingest(w.Sources(), cat, std.StaleAfterDays(), opts.Now, &c)
 	sc := scorecard.Score(cat, std, reported, scorecard.Env{
 		Sources:        w.Sources(),

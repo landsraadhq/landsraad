@@ -103,6 +103,23 @@ func TestCyclesDetectsASimpleCycle(t *testing.T) {
 	}
 }
 
+// The schema does not require dependsOn items to be unique, so listing a
+// reference twice gives the DFS two back-edges for one loop. That duplicate
+// edge is the only way the same cycle can be found twice: a finished node is
+// never revisited, so a loop is never rediscovered from a second entry point.
+func TestCyclesReportsALoopOnceWhenAnEdgeIsListedTwice(t *testing.T) {
+	var c diag.Collector
+	cat := NewCatalog([]*Entity{
+		entDeps("a", KindService, "service:b"),
+		entDeps("b", KindService, "service:a", "service:a"),
+	}, &c)
+	g := cat.Resolve(FullCatalog, &c)
+
+	if cycles := g.Cycles(); len(cycles) != 1 {
+		t.Errorf("a <-> b with b listing a twice is one cycle, got %d: %v", len(cycles), cycles)
+	}
+}
+
 func TestResolveValidatesProvidesApis(t *testing.T) {
 	var c diag.Collector
 	e := ent("monorepo", "services/a/service.yaml", "a", KindService, 4)

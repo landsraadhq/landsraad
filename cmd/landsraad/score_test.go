@@ -398,3 +398,61 @@ func TestScoreRefusesToReplaceAHistoryFileItCannotRead(t *testing.T) {
 		t.Errorf("the gate must not mask a --history that did nothing")
 	}
 }
+
+// A standards.yaml that exists but does not load is a file the user wrote
+// with a problem in it: exit 2, and no score. It used to be announced and
+// then replaced by the published defaults, which scored the catalog against
+// a standard nobody wrote while the exit code reported success.
+func TestScoreRefusesAStandardsFileWithErrors(t *testing.T) {
+	fsys := scoreFS()
+	fsys["standards.yaml"] = &fstest.MapFile{Data: []byte("checks: [not, a, map]\n")}
+	var out, errOut bytes.Buffer
+
+	files, code := Score(fsys, &out, &errOut, scoreOpts())
+
+	if code != exitValidation {
+		t.Fatalf("exit = %d, want %d; stderr:\n%s", code, exitValidation, errOut.String())
+	}
+	if files != nil {
+		t.Errorf("files = %v, want none: nothing is scored", files)
+	}
+	const refusal = "refusing to score against a standards.yaml with errors; fix it, or delete it to score against the published defaults\n"
+	if !strings.HasSuffix(errOut.String(), refusal) {
+		t.Errorf("stderr must end with the refusal\n got: %q\nwant suffix: %q", errOut.String(), refusal)
+	}
+	if strings.Contains(errOut.String(), "scoring against the published defaults\n") {
+		t.Errorf("an invalid standards.yaml must not fall back to the defaults, got:\n%s", errOut.String())
+	}
+}
+
+// The refusal's reasons travel in the format the caller chose. standardsFor
+// used to print them as text on stderr through a collector of its own, so
+// `score --format json` exited 2 with a JSON payload holding no error at all.
+func TestScoreRefusalCarriesStandardsErrorsInTheChosenFormat(t *testing.T) {
+	fsys := scoreFS()
+	fsys["standards.yaml"] = &fstest.MapFile{Data: []byte("checks: [not, a, map]\n")}
+	opts := scoreOpts()
+	opts.Format = diag.JSON{}
+	var out, errOut bytes.Buffer
+
+	if _, code := Score(fsys, &out, &errOut, opts); code != exitValidation {
+		t.Fatalf("exit = %d, want %d; stderr:\n%s", code, exitValidation, errOut.String())
+	}
+	var got []diag.Diagnostic
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("stdout is not a JSON diagnostic list: %v\n%s", err, out.String())
+	}
+	var msgs []string
+	for _, d := range got {
+		if d.Check == "standards-schema" {
+			msgs = append(msgs, d.Message)
+		}
+	}
+	want := []string{
+		"at '': missing properties 'apiVersion', 'kind', 'spec'",
+		"at '/checks': unknown field 'checks'",
+	}
+	if strings.Join(msgs, "\n") != strings.Join(want, "\n") {
+		t.Errorf("standards-schema messages on stdout\n got: %q\nwant: %q", msgs, want)
+	}
+}
