@@ -781,4 +781,10 @@ func TestBuildRefusesAStandardsFileWithErrors(t *testing.T) {
 	if !strings.HasSuffix(errOut.String(), refusal) {
 		t.Errorf("stderr must end with the refusal\n got: %q\nwant suffix: %q", errOut.String(), refusal)
 	}
+	// The reason precedes the refusal: Build reports the shared collector,
+	// which standardsFor now fills instead of printing on its own.
+	const reason = "error: standards.yaml:1 [standards-schema]\n  at '/checks': unknown field 'checks'\n"
+	if !strings.Contains(errOut.String(), reason) {
+		t.Errorf("stderr must name what is wrong with standards.yaml\n got: %q\nwant: %q", errOut.String(), reason)
+	}
 }

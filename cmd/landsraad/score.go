@@ -33,20 +33,27 @@ type ScoreOptions struct {
 
 // standardsFor loads standards.yaml. An absent file means spec §6's
 // published defaults, announced the way patternsFor announces a missing
-// repos.yaml. A file that exists but does not load returns ok=false after
-// reporting why, and the caller refuses with exit 2: falling back to the
-// defaults would score the catalog against a standard nobody wrote while
-// the exit code reported success.
-func standardsFor(fsys fs.FS, errOut io.Writer) (*config.Standards, bool) {
+// repos.yaml. A file that exists but does not load returns ok=false, and the
+// caller refuses with exit 2: falling back to the defaults would score the
+// catalog against a standard nobody wrote while the exit code reported
+// success.
+//
+// Its diagnostics go into the caller's collector, so they reach stdout in the
+// caller's --format. They used to be printed here, as text on stderr, which
+// left `score --format json` refusing with no error in its payload. The file's
+// own collector decides ok: the caller's may already hold catalog warnings.
+func standardsFor(fsys fs.FS, c *diag.Collector, errOut io.Writer) (*config.Standards, bool) {
 	data, err := fs.ReadFile(fsys, "standards.yaml")
 	if err != nil {
 		fmt.Fprintf(errOut, "no standards.yaml found; scoring against the published defaults\n")
 		return config.DefaultStandards(), true
 	}
-	var c diag.Collector
-	std := config.LoadStandards("standards.yaml", data, &c)
-	reportDiagnostics(errOut, c.Diagnostics(), false)
-	if !std.Loaded() || c.HasErrors() {
+	var own diag.Collector
+	std := config.LoadStandards("standards.yaml", data, &own)
+	for _, d := range own.Diagnostics() {
+		c.Add(d)
+	}
+	if !std.Loaded() || own.HasErrors() {
 		return nil, false
 	}
 	return std, true
@@ -80,7 +87,7 @@ func computeScore(fsys fs.FS, errOut io.Writer, opts ScoreOptions) (*scorecard.S
 		return nil, nil, &c, catalogRefusal
 	}
 	src := catalog.SingleSource(localRepoName(fsys), fsys)
-	std, ok := standardsFor(fsys, errOut)
+	std, ok := standardsFor(fsys, &c, errOut)
 	if !ok {
 		return nil, nil, &c, "refusing to score against a standards.yaml with errors; fix it, or delete it to score against the published defaults\n"
 	}
