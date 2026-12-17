@@ -5,7 +5,10 @@ validates it, scores it against a team standard, and renders a static portal.
 The small-team alternative to Backstage: no plugin framework, no database, no
 platform team.
 
-## Read in this order
+## Reference documents
+
+Open the one your task touches. Start with the design doc when a change affects
+architecture; the plans record work already delivered.
 
 | | |
 |---|---|
@@ -26,7 +29,7 @@ the local repository. Plan 4 delivered Carryall — multi-repo fetching over the
 GitHub and GitLab APIs, completing v1. The Carryall follow-ups then closed
 what Plan 4 left behind: rulings R36–R45, then hygiene.
 
-## Non-negotiable, and enforced by hooks
+## Non-negotiable, and enforced by `task lint`
 
 These are not style preferences. **`scripts/check-rules.sh`, run by
 `task lint`, is the enforcement point** — it applies to everyone, including
